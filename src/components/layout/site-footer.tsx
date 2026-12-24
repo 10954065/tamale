@@ -115,7 +115,7 @@ export function SiteFooterView({ branding }: { branding: Pick<SiteBranding, "nam
           </p>
           <p>
             Participant data is processed in line with Ghana&apos;s Data Protection Act, 2012 (Act 843).{" "}
-            <Link href="/about#privacy" className="underline underline-offset-4 hover:text-cream">
+            <Link href="/privacy"className="underline underline-offset-4 hover:text-cream">
               Privacy notice
             </Link>
           </p>

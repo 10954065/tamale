@@ -1,5 +1,7 @@
 import "server-only";
 import { cache } from "react";
+import { cacheLife, cacheTag } from "next/cache";
+import { CACHE_TAGS } from "@/lib/cache-tags";
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/actions";
 import { fileUrl } from "@/lib/files/urls";
@@ -58,12 +60,16 @@ function parseSocialLinks(value: unknown): Record<string, string> {
 }
 
 /**
- * Branding for public surfaces. Falls back to defaults (and logs) if the database is
- * unreachable so the shell of the site still renders.
+ * Branding for public surfaces (cached, tag "edition"). Falls back to defaults (and
+ * logs) if the database is unreachable so the shell of the site still renders; the
+ * fallback is cached only briefly.
  */
-export const getSiteBranding = cache(async (): Promise<SiteBranding> => {
+export async function getSiteBranding(): Promise<SiteBranding> {
+  "use cache";
+  cacheTag(CACHE_TAGS.edition);
   try {
-    const edition = await getCurrentEdition();
+    const edition = await loadCurrentEdition();
+    cacheLife("hours");
     const settings = edition?.settings;
     return {
       name: edition?.tournament.name ?? DEFAULT_TOURNAMENT_NAME,
@@ -84,6 +90,7 @@ export const getSiteBranding = cache(async (): Promise<SiteBranding> => {
     };
   } catch (error) {
     console.error("[branding] falling back to defaults", error);
+    cacheLife("seconds");
     return {
       name: DEFAULT_TOURNAMENT_NAME,
       abbreviation: DEFAULT_ABBREVIATION,
@@ -102,6 +109,6 @@ export const getSiteBranding = cache(async (): Promise<SiteBranding> => {
       socialLinks: {},
     };
   }
-});
+}
 
-export { registrationWindow, type RegistrationWindow } from "@/lib/registration-window";
+export { registrationWindow, registrationWindowMessage, type RegistrationWindow } from "@/lib/registration-window";

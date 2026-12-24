@@ -34,6 +34,13 @@ export function formatTime(value: DateInput): string {
   }).format(date);
 }
 
+/** Calendar day in the tournament time zone as YYYY-MM-DD (for grouping and sorting). */
+export function dayKey(value: DateInput): string | null {
+  const date = toDate(value);
+  if (!date) return null;
+  return new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: SITE_TIME_ZONE }).format(date);
+}
+
 export function formatDateTime(value: DateInput): string {
   const date = toDate(value);
   if (!date) return "—";

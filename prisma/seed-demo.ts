@@ -6,6 +6,8 @@
  * tournament data. Never enable SEED_DEMO_DATA in production.
  */
 import type { PrismaClient } from "../src/generated/prisma/client";
+import { seedDemoCompetition } from "./seed-demo-competition";
+import { seedDemoContent } from "./seed-demo-content";
 
 export const DEV_LABEL = "[DEV]";
 
@@ -44,5 +46,19 @@ export async function seedDemoData(prisma: PrismaClient, editionId: string): Pro
     },
   });
 
-  process.stdout.write("[seed] demo data ready (all records labelled [DEV])\n");
+  // One transaction, so a failed run leaves no half-built demo competition behind.
+  const created = await prisma.$transaction(
+    async (tx) => {
+      const competition = await seedDemoCompetition(tx, editionId);
+      await seedDemoContent(tx, editionId);
+      return competition;
+    },
+    { timeout: 120_000, maxWait: 10_000 },
+  );
+
+  process.stdout.write(
+    created
+      ? "[seed] demo competition created (all records labelled [DEV])\n"
+      : "[seed] demo competition already present; left unchanged\n",
+  );
 }
