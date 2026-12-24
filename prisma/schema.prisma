@@ -403,6 +403,8 @@ model User {
   isActive       Boolean   @default(true)
   /// Incremented to invalidate every existing session for this user.
   sessionVersion Int       @default(1)
+  /// Set for bootstrap and admin-created accounts: the user must choose a new password at next sign-in.
+  mustChangePassword Boolean @default(false)
   lastLoginAt    DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt

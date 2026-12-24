@@ -23,6 +23,9 @@ import {
 
 const ROLE_PERMISSIONS_VERSION = 1;
 
+/** Passwords that have appeared in documentation or examples must never protect a real account. */
+const KNOWN_EXAMPLE_PASSWORDS = new Set(["change-me-immediately-123", "password123", "admin12345", "changeme123"]);
+
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) throw new Error("DATABASE_URL is required to seed the database.");
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
@@ -213,11 +216,19 @@ async function seedSuperAdmin(): Promise<void> {
   }
   const problems = passwordProblems(password);
   if (problems.length > 0) throw new Error(`SEED_ADMIN_PASSWORD is too weak: ${problems.join(" ")}`);
+  if (KNOWN_EXAMPLE_PASSWORDS.has(password.toLowerCase())) {
+    throw new Error("SEED_ADMIN_PASSWORD is a published example value. Choose a unique password.");
+  }
 
   const user = await prisma.user.upsert({
     where: { email },
     update: {},
-    create: { email, name: "Super Administrator", passwordHash: await hashPassword(password) },
+    create: {
+      email,
+      name: "Super Administrator",
+      passwordHash: await hashPassword(password),
+      mustChangePassword: true,
+    },
   });
   await prisma.userRole.create({ data: { userId: user.id, roleId: superAdminRole.id } });
   log(`created super administrator ${email} — change the password after first sign-in`);

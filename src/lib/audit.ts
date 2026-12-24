@@ -14,13 +14,24 @@ export interface AuditEntry {
   ipHash?: string | null;
 }
 
-/** Strips values that must never be written into audit history. */
-const REDACTED_KEYS = new Set(["passwordHash", "password", "idNumber", "token"]);
+/**
+ * Keys whose values must never be written into audit history: credentials and the
+ * personal data protected under Act 843 (identification, contact numbers, dates of
+ * birth, emergency contacts, addresses). Matched case-insensitively at any depth.
+ */
+const REDACTED_KEY_PATTERN =
+  /pass(word)?|hash|token|secret|^id(number|type)?$|idnumber|national|ghanacard|passport|phone|mobile|dateofbirth|^dob$|birth|emergency|address|licence/i;
+
+const ALWAYS_KEPT_KEYS = new Set(["id", "userId", "teamId", "participantId", "registrationId", "editionId"]);
+
+export function isRedactedAuditKey(key: string): boolean {
+  return !ALWAYS_KEPT_KEYS.has(key) && REDACTED_KEY_PATTERN.test(key);
+}
 
 export function redactForAudit(value: unknown): Prisma.InputJsonValue | undefined {
   if (value === undefined || value === null) return undefined;
   const json = JSON.parse(
-    JSON.stringify(value, (key, inner: unknown) => (REDACTED_KEYS.has(key) ? "[redacted]" : inner)),
+    JSON.stringify(value, (key, inner: unknown) => (key && isRedactedAuditKey(key) ? "[redacted]" : inner)),
   ) as Prisma.InputJsonValue;
   return json;
 }

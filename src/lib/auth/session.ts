@@ -1,6 +1,8 @@
 import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
+import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import type { RoleKey } from "@/generated/prisma/enums";
 import { auth } from "@/lib/auth/auth";
 import { db } from "@/lib/db";
@@ -16,6 +18,7 @@ export interface CurrentUser {
   permissions: PermissionKey[];
   managedTeamIds: string[];
   isSuperAdmin: boolean;
+  mustChangePassword: boolean;
 }
 
 /**
@@ -24,6 +27,9 @@ export interface CurrentUser {
  * version, roles), so revoked access takes effect immediately.
  */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+  // The session is request data: opt out of prerendering before Auth.js runs
+  // (it uses crypto randomness, which Cache Components forbids during prerender).
+  await connection();
   const session = await auth();
   const userId = session?.user?.id;
   if (!userId) return null;
@@ -59,8 +65,20 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     permissions,
     managedTeamIds: user.teamManagers.map((manager) => manager.teamId),
     isSuperAdmin,
+    mustChangePassword: user.mustChangePassword,
   };
 });
+
+/**
+ * Invalidates every existing session for a user (sign-out, password change, role
+ * change, deactivation). Pass a transaction client to bump it atomically with the change.
+ */
+export async function invalidateUserSessions(
+  userId: string,
+  client: PrismaClient | Prisma.TransactionClient = db,
+): Promise<void> {
+  await client.user.update({ where: { id: userId }, data: { sessionVersion: { increment: 1 } } });
+}
 
 export function hasPermission(user: CurrentUser | null, ...required: PermissionKey[]): boolean {
   if (!user) return false;

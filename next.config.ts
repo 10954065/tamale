@@ -1,34 +1,16 @@
 import type { NextConfig } from "next";
+import { buildContentSecurityPolicy } from "./src/lib/security/csp";
 
 const isDev = process.env.NODE_ENV !== "production";
 
-/**
- * Content Security Policy.
- * Inline scripts are allowed because Next.js streams inline hydration scripts and the
- * public site relies on a prerendered static shell (nonces would force every page to be
- * fully dynamic). All other sources are locked to this origin.
- */
-const contentSecurityPolicy = [
-  "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https:",
-  "font-src 'self' data:",
-  "connect-src 'self'",
-  "media-src 'self' blob:",
-  "frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com",
-  "frame-ancestors 'self'",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-].join("; ");
-
+/** Headers for every response. The CSP is set separately (see below). */
 const securityHeaders = [
-  { key: "Content-Security-Policy", value: contentSecurityPolicy },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=()" },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
   ...(isDev ? [] : [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }]),
 ];
 
@@ -62,7 +44,14 @@ const nextConfig: NextConfig = {
     proxyClientMaxBodySize: "25mb",
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // Public pages: static CSP. /admin and /portal get a per-request nonce CSP from src/proxy.ts.
+      {
+        source: "/:path((?!admin|portal).*)",
+        headers: [{ key: "Content-Security-Policy", value: buildContentSecurityPolicy({ isDev }) }],
+      },
+    ];
   },
 };
 

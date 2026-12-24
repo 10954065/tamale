@@ -9,7 +9,8 @@ export async function hashPassword(password: string): Promise<string> {
 }
 
 export async function verifyPassword(password: string, passwordHash: string): Promise<boolean> {
-  if (!passwordHash) return false;
+  // Accounts without a usable hash still pay the bcrypt cost, so timing reveals nothing.
+  if (!passwordHash) return verifyAgainstDummy(password);
   return bcrypt.compare(password, passwordHash);
 }
 
