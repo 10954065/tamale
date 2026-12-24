@@ -1,0 +1,23 @@
+# Local development database for the Northern Ghana Handball Tournament platform.
+# Credentials below are for local development only. Never reuse them in production.
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: nght-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: nght
+      POSTGRES_PASSWORD: nght_dev_password
+      POSTGRES_DB: nght
+    ports:
+      - "127.0.0.1:5450:5432"
+    volumes:
+      - nght-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nght -d nght"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  nght-pgdata:

@@ -1,0 +1,1663 @@
+// Northern Ghana Handball Tournament — Tournament operations platform
+// PostgreSQL schema managed by Prisma ORM 7.
+//
+// Conventions
+// - String cuid primary keys.
+// - createdAt / updatedAt on every mutable entity.
+// - deletedAt for soft deletion where historical records must survive.
+// - All competition data hangs off a TournamentEdition so past editions are preserved.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Enums
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum RoleKey {
+  SUPER_ADMIN
+  TOURNAMENT_DIRECTOR
+  REGISTRATION_ADMIN
+  TEAM_MANAGER
+  ACCREDITATION_OFFICER
+  TECHNICAL_COMMITTEE
+  REFEREE
+  MATCH_OPERATOR
+  MEDIA_ADMIN
+  VERIFICATION_OFFICER
+  PLAYER
+  COACH
+}
+
+enum EditionStatus {
+  PLANNING
+  REGISTRATION_OPEN
+  REGISTRATION_CLOSED
+  IN_PROGRESS
+  COMPLETED
+  ARCHIVED
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+enum CategoryGender {
+  MALE
+  FEMALE
+  MIXED
+}
+
+enum RegistrationKind {
+  TEAM
+  PLAYER
+  COACH
+  OFFICIAL
+}
+
+enum RegistrationStatus {
+  DRAFT
+  SUBMITTED
+  PENDING_TEAM_CONFIRMATION
+  PENDING_ADMIN_REVIEW
+  REQUIRES_CORRECTION
+  APPROVED
+  REJECTED
+  WITHDRAWN
+  SUSPENDED
+}
+
+enum ApprovalAction {
+  SUBMITTED
+  RESUBMITTED
+  TEAM_CONFIRMED
+  TEAM_DECLINED
+  APPROVED
+  REJECTED
+  CORRECTION_REQUESTED
+  WITHDRAWN
+  SUSPENDED
+  REINSTATED
+  AFFILIATION_CHANGED
+}
+
+enum ParticipantType {
+  PLAYER
+  COACH
+  TEAM_OFFICIAL
+  REFEREE
+  TECHNICAL_OFFICIAL
+  MEDIA
+  STAFF
+  VIP
+  ORGANISING_COMMITTEE
+}
+
+enum PlayingPosition {
+  GOALKEEPER
+  LEFT_WING
+  RIGHT_WING
+  LEFT_BACK
+  RIGHT_BACK
+  CENTRE_BACK
+  PIVOT
+}
+
+enum OfficialRole {
+  HEAD_COACH
+  ASSISTANT_COACH
+  TEAM_MANAGER
+  PHYSIOTHERAPIST
+  TEAM_DOCTOR
+  REFEREE
+  TECHNICAL_DELEGATE
+  MEDIA_REPRESENTATIVE
+  TOURNAMENT_STAFF
+  VIP
+  ORGANISING_COMMITTEE
+}
+
+enum IdentificationType {
+  GHANA_CARD
+  PASSPORT
+  VOTER_ID
+  BIRTH_CERTIFICATE
+  STUDENT_ID
+  DRIVERS_LICENCE
+  OTHER
+}
+
+enum DocumentType {
+  ID_DOCUMENT
+  BIRTH_CERTIFICATE
+  AFFILIATION_LETTER
+  QUALIFICATION_CERTIFICATE
+  MEDICAL_CLEARANCE
+  PRESS_CREDENTIAL
+  OTHER
+}
+
+enum DocumentStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+enum FileVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+enum FilePurpose {
+  TOURNAMENT_LOGO
+  TEAM_LOGO
+  PARTICIPANT_PHOTO
+  REGISTRATION_DOCUMENT
+  SPONSOR_LOGO
+  NEWS_IMAGE
+  GALLERY_IMAGE
+  SITE_IMAGE
+  GENERATED_PDF
+}
+
+enum DuplicateFlagStatus {
+  OPEN
+  DISMISSED
+  CONFIRMED
+}
+
+enum AccreditationStatus {
+  ACTIVE
+  SUSPENDED
+  REVOKED
+}
+
+enum SlotType {
+  NONE
+  HOLE
+  SLOT
+}
+
+enum PrintScope {
+  INDIVIDUAL
+  TEAM
+  CATEGORY
+  ALL
+  SELECTION
+}
+
+enum PrintLayout {
+  SINGLE
+  SHEET_A4
+  SHEET_A3
+  SHEET_LETTER
+}
+
+enum PrintSides {
+  FRONT
+  BACK
+  BOTH_SEPARATE
+  DUPLEX
+}
+
+enum PrintJobStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+enum PrintAction {
+  GENERATED
+  DOWNLOADED
+  PRINTED
+  REPRINTED
+  REPLACED
+}
+
+enum VerificationResult {
+  VALID
+  EXPIRED
+  SUSPENDED
+  REVOKED
+  INVALID
+}
+
+enum VerificationMethod {
+  PUBLIC_QR
+  OFFICER_QR
+  MANUAL
+}
+
+enum CheckInDirection {
+  ENTRY
+  EXIT
+}
+
+enum CheckInOutcome {
+  ALLOWED
+  DENIED
+  DUPLICATE_WARNING
+}
+
+enum StageType {
+  GROUP
+  LEAGUE
+  KNOCKOUT
+}
+
+enum StageStatus {
+  DRAFT
+  ACTIVE
+  COMPLETED
+}
+
+enum KnockoutRound {
+  ROUND_OF_16
+  QUARTER_FINAL
+  SEMI_FINAL
+  THIRD_PLACE
+  FINAL
+  PLACEMENT
+}
+
+enum MatchStatus {
+  SCHEDULED
+  UPCOMING
+  IN_PROGRESS
+  HALF_TIME
+  COMPLETED
+  POSTPONED
+  CANCELLED
+  UNDER_REVIEW
+}
+
+enum MatchOfficialRole {
+  REFEREE_1
+  REFEREE_2
+  TIMEKEEPER
+  SCOREKEEPER
+  DELEGATE
+  MATCH_OPERATOR
+}
+
+enum MatchEventType {
+  PERIOD_START
+  PERIOD_END
+  GOAL
+  SEVEN_METRE_GOAL
+  SEVEN_METRE_MISS
+  ASSIST
+  SAVE
+  YELLOW_CARD
+  TWO_MINUTE_SUSPENSION
+  RED_CARD
+  BLUE_CARD
+  TIMEOUT
+}
+
+enum ResultStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+  SUPERSEDED
+}
+
+enum ResultDecision {
+  REGULATION
+  EXTRA_TIME
+  PENALTY_SHOOTOUT
+  FORFEIT
+}
+
+enum ContentStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum NewsCategory {
+  NEWS
+  ANNOUNCEMENT
+  MATCH_REPORT
+  PRESS_RELEASE
+  FEATURE
+}
+
+enum AnnouncementLevel {
+  INFO
+  IMPORTANT
+  URGENT
+}
+
+enum AnnouncementAudience {
+  PUBLIC
+  PARTICIPANTS
+  TEAM_MANAGERS
+}
+
+enum GalleryMediaType {
+  IMAGE
+  VIDEO
+}
+
+enum SponsorTier {
+  HEADLINE
+  PLATINUM
+  GOLD
+  SILVER
+  PARTNER
+  MEDIA_PARTNER
+  SUPPORTER
+}
+
+enum SponsorPlacementArea {
+  HOMEPAGE
+  FOOTER
+  SPONSORS_PAGE
+  BADGE_BACK
+  LANYARD
+  MATCH_CENTRE
+}
+
+enum NotificationType {
+  REGISTRATION_SUBMITTED
+  REGISTRATION_APPROVED
+  REGISTRATION_REJECTED
+  CORRECTION_REQUESTED
+  TEAM_CONFIRMATION_REQUIRED
+  ACCREDITATION_ISSUED
+  ACCREDITATION_REVOKED
+  ACCREDITATION_SUSPENDED
+  FIXTURES_PUBLISHED
+  MATCH_RESCHEDULED
+  MATCH_RESULT
+  ANNOUNCEMENT
+  SYSTEM
+}
+
+enum DeliveryStatus {
+  NOT_REQUIRED
+  PENDING
+  SENT
+  FAILED
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Identity, roles and permissions
+// ─────────────────────────────────────────────────────────────────────────────
+
+model User {
+  id             String    @id @default(cuid())
+  email          String    @unique
+  passwordHash   String
+  name           String
+  phone          String?
+  isActive       Boolean   @default(true)
+  /// Incremented to invalidate every existing session for this user.
+  sessionVersion Int       @default(1)
+  lastLoginAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+
+  roles               UserRole[]
+  teamManagers        TeamManager[]
+  participants        Participant[]          @relation("ParticipantAccount")
+  notifications       Notification[]
+  auditLogs           AuditLog[]
+  uploads             FileUpload[]
+  matchOfficials      MatchOfficial[]
+  rolesGranted        UserRole[]             @relation("RoleGrantedBy")
+  approvals           RegistrationApproval[]
+  newsArticles        NewsArticle[]
+  verifications       AccreditationVerification[]
+  checkIns            CheckIn[]
+  printJobs           AccreditationPrintJob[]
+  printHistory        AccreditationPrintHistory[]
+  matchEventsRecorded MatchEvent[]           @relation("EventRecordedBy")
+  resultsSubmitted    MatchResult[]          @relation("ResultSubmittedBy")
+  resultsApproved     MatchResult[]          @relation("ResultApprovedBy")
+  registrationsMade   Registration[]         @relation("RegistrationSubmittedBy")
+
+  @@index([isActive])
+}
+
+model Role {
+  id          String           @id @default(cuid())
+  key         RoleKey          @unique
+  name        String
+  description String?
+  isSystem    Boolean          @default(true)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  permissions RolePermission[]
+  users       UserRole[]
+}
+
+model Permission {
+  id          String           @id @default(cuid())
+  key         String           @unique
+  name        String
+  description String?
+  group       String
+  roles       RolePermission[]
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  createdAt    DateTime   @default(now())
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model UserRole {
+  id          String   @id @default(cuid())
+  userId      String
+  roleId      String
+  /// Optional scope: a TEAM_MANAGER role is scoped to a team.
+  teamId      String?
+  grantedById String?
+  createdAt   DateTime @default(now())
+
+  user      User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      Role  @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  team      Team? @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  grantedBy User? @relation("RoleGrantedBy", fields: [grantedById], references: [id], onDelete: SetNull)
+
+  @@unique([userId, roleId, teamId])
+  @@index([roleId])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Tournament configuration
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Tournament {
+  id           String               @id @default(cuid())
+  name         String
+  slug         String               @unique
+  abbreviation String
+  description  String?
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  editions     TournamentEdition[]
+}
+
+model TournamentEdition {
+  id                   String        @id @default(cuid())
+  tournamentId         String
+  year                 Int
+  name                 String
+  slogan               String?
+  region               String        @default("Northern Region")
+  country              String        @default("Ghana")
+  hostCity             String?
+  startDate            DateTime?
+  endDate              DateTime?
+  registrationOpensAt  DateTime?
+  registrationClosesAt DateTime?
+  status               EditionStatus @default(PLANNING)
+  isCurrent            Boolean       @default(false)
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  tournament             Tournament                @relation(fields: [tournamentId], references: [id], onDelete: Restrict)
+  settings               TournamentSettings?
+  venues                 Venue[]
+  categories             CompetitionCategory[]
+  teams                  Team[]
+  participants           Participant[]
+  registrations          Registration[]
+  accreditationCategories AccreditationCategory[]
+  accreditationTemplates AccreditationTemplate[]
+  accreditations         Accreditation[]
+  accreditationSequences AccreditationSequence[]
+  lanyardTemplates       LanyardTemplate[]
+  checkpoints            Checkpoint[]
+  printJobs              AccreditationPrintJob[]
+  stages                 CompetitionStage[]
+  fixtures               Fixture[]
+  playerStatistics       PlayerStatistic[]
+  teamStatistics         TeamStatistic[]
+  sponsors               Sponsor[]
+  newsArticles           NewsArticle[]
+  announcements          Announcement[]
+  galleries              Gallery[]
+
+  @@unique([tournamentId, year])
+  @@index([isCurrent])
+}
+
+model TournamentSettings {
+  id        String @id @default(cuid())
+  editionId String @unique
+
+  logoFileId String?
+
+  // Competition rules (configurable — never hardcoded)
+  winPoints         Int     @default(2)
+  drawPoints        Int     @default(1)
+  lossPoints        Int     @default(0)
+  /// Ordered list of tie-break rule keys (see src/lib/competition/standings.ts).
+  tieBreakers       Json    @default("[\"POINTS\",\"HEAD_TO_HEAD_POINTS\",\"HEAD_TO_HEAD_GOAL_DIFFERENCE\",\"HEAD_TO_HEAD_GOALS_FOR\",\"GOAL_DIFFERENCE\",\"GOALS_FOR\",\"NAME\"]")
+  matchDurationMinutes Int  @default(60)
+  matchSlotMinutes  Int     @default(90)
+
+  // Registration rules
+  maxTeamsPerCategory  Int?
+  minPlayersPerTeam    Int     @default(7)
+  maxPlayersPerTeam    Int     @default(16)
+  maxOfficialsPerTeam  Int     @default(5)
+  minPlayerAge         Int?
+  maxPlayerAge         Int?
+  requireTeamConfirmation Boolean @default(true)
+  requireIdDocument    Boolean @default(false)
+  requireIdNumber      Boolean @default(false)
+  lockRosterAfterApproval Boolean @default(true)
+  publicRosters        Boolean @default(true)
+  showPlayerPhotosPublicly Boolean @default(false)
+
+  // Accreditation
+  /// Tokens: {ABBR} {YEAR} {CAT} {SEQ} {SEQ:n}
+  accreditationNumberFormat String    @default("{ABBR}-{YEAR}-{CAT}-{SEQ:4}")
+  accreditationValidFrom    DateTime?
+  accreditationValidUntil   DateTime?
+  emergencyContactLine      String?
+
+  // Public contact details
+  contactEmail   String?
+  contactPhone   String?
+  contactAddress String?
+  socialLinks    Json    @default("{}")
+  organiserName  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  edition TournamentEdition @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  logo    FileUpload?       @relation("SettingsLogo", fields: [logoFileId], references: [id], onDelete: SetNull)
+}
+
+model SystemSetting {
+  key         String   @id
+  value       Json
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+}
+
+model Venue {
+  id        String    @id @default(cuid())
+  editionId String
+  name      String
+  address   String?
+  city      String?
+  mapUrl    String?
+  capacity  Int?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  edition     TournamentEdition @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  courts      Court[]
+  fixtures    Fixture[]
+  checkpoints Checkpoint[]
+
+  @@unique([editionId, name])
+}
+
+model Court {
+  id        String    @id @default(cuid())
+  venueId   String
+  name      String
+  createdAt DateTime  @default(now())
+  deletedAt DateTime?
+
+  venue    Venue     @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  fixtures Fixture[]
+
+  @@unique([venueId, name])
+}
+
+model Sponsor {
+  id         String      @id @default(cuid())
+  editionId  String
+  name       String
+  tier       SponsorTier @default(PARTNER)
+  logoFileId String?
+  website    String?
+  description String?
+  sortOrder  Int         @default(0)
+  isActive   Boolean     @default(true)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  edition    TournamentEdition  @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  logo       FileUpload?        @relation("SponsorLogo", fields: [logoFileId], references: [id], onDelete: SetNull)
+  placements SponsorPlacement[]
+
+  @@index([editionId, isActive])
+}
+
+model SponsorPlacement {
+  id        String               @id @default(cuid())
+  sponsorId String
+  area      SponsorPlacementArea
+  sortOrder Int                  @default(0)
+  createdAt DateTime             @default(now())
+
+  sponsor Sponsor @relation(fields: [sponsorId], references: [id], onDelete: Cascade)
+
+  @@unique([sponsorId, area])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Competition categories
+// ─────────────────────────────────────────────────────────────────────────────
+
+model CompetitionCategory {
+  id        String         @id @default(cuid())
+  editionId String
+  name      String
+  code      String
+  gender    CategoryGender
+  ageGroup  String         @default("Senior")
+  minAge    Int?
+  maxAge    Int?
+  maxTeams  Int?
+  sortOrder Int            @default(0)
+  isActive  Boolean        @default(true)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  edition          TournamentEdition @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  teams            Team[]
+  stages           CompetitionStage[]
+  fixtures         Fixture[]
+  playerStatistics PlayerStatistic[]
+  teamStatistics   TeamStatistic[]
+
+  @@unique([editionId, code])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Files
+// ─────────────────────────────────────────────────────────────────────────────
+
+model FileUpload {
+  id           String         @id @default(cuid())
+  storageKey   String         @unique
+  visibility   FileVisibility
+  purpose      FilePurpose
+  originalName String
+  mimeType     String
+  sizeBytes    Int
+  width        Int?
+  height       Int?
+  sha256       String
+  uploadedById String?
+  createdAt    DateTime       @default(now())
+  deletedAt    DateTime?
+
+  uploadedBy User? @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  settingsLogos     TournamentSettings[]     @relation("SettingsLogo")
+  sponsorLogos      Sponsor[]                @relation("SponsorLogo")
+  teamLogos         Team[]                   @relation("TeamLogo")
+  participantPhotos Participant[]            @relation("ParticipantPhoto")
+  documents         RegistrationDocument[]
+  newsCovers        NewsArticle[]            @relation("NewsCover")
+  galleryCovers     Gallery[]                @relation("GalleryCover")
+  galleryImages     GalleryImage[]
+  printJobs         AccreditationPrintJob[]
+
+  @@index([purpose])
+  @@index([sha256])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Registration
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Team {
+  id             String    @id @default(cuid())
+  editionId      String
+  categoryId     String
+  name           String
+  slug           String
+  shortName      String?
+  logoFileId     String?
+  district       String
+  region         String    @default("Northern Region")
+  institution    String?
+  address        String?
+  managerName    String
+  managerPhone   String
+  managerEmail   String
+  altContactName  String?
+  altContactPhone String?
+  createdById    String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+
+  edition       TournamentEdition @relation(fields: [editionId], references: [id], onDelete: Restrict)
+  category      CompetitionCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  logo          FileUpload?       @relation("TeamLogo", fields: [logoFileId], references: [id], onDelete: SetNull)
+  registration  Registration?     @relation("TeamRegistration")
+  managers      TeamManager[]
+  scopedRoles   UserRole[]
+  participants  Participant[]
+  groupEntries  GroupTeam[]
+  homeFixtures  Fixture[]         @relation("HomeTeam")
+  awayFixtures  Fixture[]         @relation("AwayTeam")
+  matchEvents   MatchEvent[]
+  lineups       MatchLineup[]
+  standings     Standing[]
+  playerStatistics PlayerStatistic[]
+  teamStatistics   TeamStatistic[]
+  resultsWon    MatchResult[]     @relation("ResultWinner")
+  participantRegistrations Registration[] @relation("RegistrationTeam")
+
+  @@unique([editionId, slug])
+  @@unique([editionId, categoryId, name])
+  @@index([categoryId])
+}
+
+model TeamManager {
+  id        String   @id @default(cuid())
+  teamId    String
+  userId    String
+  isPrimary Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, userId])
+  @@index([userId])
+}
+
+/// Every accreditable person: players, coaches, team officials, referees, media, staff, VIPs.
+model Participant {
+  id             String          @id @default(cuid())
+  editionId      String
+  type           ParticipantType
+  officialRole   OfficialRole?
+  firstName      String
+  lastName       String
+  otherNames     String?
+  /// Lower-cased, accent-free, token-sorted full name used for duplicate detection.
+  normalizedName String
+  dateOfBirth    DateTime?       @db.Date
+  gender         Gender?
+  nationality    String?
+  region         String?
+  district       String?
+  phone          String?
+  email          String?
+  photoFileId    String?
+  teamId         String?
+  organisation   String?
+  userId         String?
+  idType         IdentificationType?
+  /// Sensitive — never exposed publicly.
+  idNumber       String?
+  qualifications String?
+  licenceNumber  String?
+  regulationsAcceptedAt DateTime?
+  accuracyConfirmedAt   DateTime?
+  privacyConsentAt      DateTime?
+  mediaConsent          Boolean  @default(false)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  deletedAt      DateTime?
+
+  edition          TournamentEdition @relation(fields: [editionId], references: [id], onDelete: Restrict)
+  team             Team?             @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  user             User?             @relation("ParticipantAccount", fields: [userId], references: [id], onDelete: SetNull)
+  photo            FileUpload?       @relation("ParticipantPhoto", fields: [photoFileId], references: [id], onDelete: SetNull)
+  player           Player?
+  coach            Coach?
+  official         Official?
+  emergencyContact EmergencyContact?
+  registration     Registration?     @relation("ParticipantRegistration")
+  accreditations   Accreditation[]
+  duplicateFlags   DuplicateFlag[]   @relation("DuplicateSubject")
+  duplicateMatches DuplicateFlag[]   @relation("DuplicateMatch")
+  matchEvents      MatchEvent[]      @relation("EventPlayer")
+  assistEvents     MatchEvent[]      @relation("EventAssist")
+  lineups          MatchLineup[]
+  matchOfficials   MatchOfficial[]
+  statistics       PlayerStatistic[]
+
+  @@index([editionId, type])
+  @@index([teamId])
+  @@index([normalizedName])
+  @@index([userId])
+  @@index([phone])
+}
+
+model Player {
+  id            String          @id @default(cuid())
+  participantId String          @unique
+  jerseyNumber  Int
+  position      PlayingPosition
+  heightCm      Int?
+
+  participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+}
+
+model Coach {
+  id            String       @id @default(cuid())
+  participantId String       @unique
+  role          OfficialRole @default(HEAD_COACH)
+  coachingLevel String?
+
+  participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+}
+
+model Official {
+  id            String       @id @default(cuid())
+  participantId String       @unique
+  role          OfficialRole
+  /// Category specific extra fields (referee grade, press card number, etc.).
+  details       Json         @default("{}")
+
+  participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+}
+
+model EmergencyContact {
+  id            String @id @default(cuid())
+  participantId String @unique
+  name          String
+  relationship  String
+  phone         String
+
+  participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+}
+
+/// Workflow record for any application (team or participant).
+model Registration {
+  id              String             @id @default(cuid())
+  editionId       String
+  reference       String             @unique
+  kind            RegistrationKind
+  status          RegistrationStatus @default(DRAFT)
+  /// Set for kind = TEAM: the team being registered.
+  teamId          String?            @unique
+  /// Set for participant registrations.
+  participantId   String?            @unique
+  /// The team a participant registration is affiliated with.
+  affiliatedTeamId String?
+  submittedById   String?
+  submittedAt     DateTime?
+  teamConfirmedAt DateTime?
+  reviewedAt      DateTime?
+  reviewNotes     String?
+  correctionNotes String?
+  rejectionReason String?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  edition        TournamentEdition      @relation(fields: [editionId], references: [id], onDelete: Restrict)
+  team           Team?                  @relation("TeamRegistration", fields: [teamId], references: [id], onDelete: Cascade)
+  participant    Participant?           @relation("ParticipantRegistration", fields: [participantId], references: [id], onDelete: Cascade)
+  affiliatedTeam Team?                  @relation("RegistrationTeam", fields: [affiliatedTeamId], references: [id], onDelete: SetNull)
+  submittedBy    User?                  @relation("RegistrationSubmittedBy", fields: [submittedById], references: [id], onDelete: SetNull)
+  documents      RegistrationDocument[]
+  approvals      RegistrationApproval[]
+
+  @@index([editionId, kind, status])
+  @@index([affiliatedTeamId, status])
+}
+
+model RegistrationDocument {
+  id             String         @id @default(cuid())
+  registrationId String
+  type           DocumentType
+  fileId         String
+  status         DocumentStatus @default(PENDING)
+  notes          String?
+  reviewedById   String?
+  reviewedAt     DateTime?
+  createdAt      DateTime       @default(now())
+
+  registration Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  file         FileUpload   @relation(fields: [fileId], references: [id], onDelete: Restrict)
+
+  @@index([registrationId])
+}
+
+model RegistrationApproval {
+  id             String         @id @default(cuid())
+  registrationId String
+  action         ApprovalAction
+  fromStatus     RegistrationStatus?
+  toStatus       RegistrationStatus
+  notes          String?
+  actorId        String?
+  createdAt      DateTime       @default(now())
+
+  registration Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  actor        User?        @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([registrationId, createdAt])
+}
+
+model DuplicateFlag {
+  id                   String              @id @default(cuid())
+  participantId        String
+  matchedParticipantId String
+  reasons              String[]
+  score                Int
+  status               DuplicateFlagStatus @default(OPEN)
+  reviewedById         String?
+  reviewedAt           DateTime?
+  notes                String?
+  createdAt            DateTime            @default(now())
+
+  participant        Participant @relation("DuplicateSubject", fields: [participantId], references: [id], onDelete: Cascade)
+  matchedParticipant Participant @relation("DuplicateMatch", fields: [matchedParticipantId], references: [id], onDelete: Cascade)
+
+  @@unique([participantId, matchedParticipantId])
+  @@index([status])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Accreditation
+// ─────────────────────────────────────────────────────────────────────────────
+
+model AccreditationCategory {
+  id               String            @id @default(cuid())
+  editionId        String
+  code             String
+  name             String
+  /// Large label printed on the badge, e.g. "PLAYER".
+  badgeLabel       String
+  color            String
+  textColor        String            @default("#FFFFFF")
+  participantTypes ParticipantType[]
+  /// Access zone codes printed on the badge.
+  zones            String[]
+  sortOrder        Int               @default(0)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  edition        TournamentEdition @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  accreditations Accreditation[]
+  templates      AccreditationTemplate[]
+  checkpointAccess CheckpointAccess[]
+
+  @@unique([editionId, code])
+}
+
+model AccreditationTemplate {
+  id            String   @id @default(cuid())
+  editionId     String
+  categoryId    String?
+  name          String
+  widthMm       Float    @default(100)
+  heightMm      Float    @default(140)
+  bleedMm       Float    @default(3)
+  safeMarginMm  Float    @default(5)
+  slotType      SlotType @default(SLOT)
+  slotWidthMm   Float    @default(15)
+  slotHeightMm  Float    @default(3.5)
+  slotTopMm     Float    @default(6)
+  showSlotGuide Boolean  @default(true)
+  /// Design options for the front: { accentPattern, showZones, ... }
+  frontConfig   Json     @default("{}")
+  /// Design options for the back: { conditions[], showSponsors, ... }
+  backConfig    Json     @default("{}")
+  isDefault     Boolean  @default(false)
+  version       Int      @default(1)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  edition  TournamentEdition      @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  category AccreditationCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@index([editionId, isDefault])
+}
+
+model AccreditationSequence {
+  editionId    String
+  categoryCode String
+  lastValue    Int    @default(0)
+
+  edition TournamentEdition @relation(fields: [editionId], references: [id], onDelete: Cascade)
+
+  @@id([editionId, categoryCode])
+}
+
+model Accreditation {
+  id            String              @id @default(cuid())
+  editionId     String
+  participantId String
+  categoryId    String
+  number        String              @unique
+  sequence      Int
+  issueNumber   Int                 @default(1)
+  status        AccreditationStatus @default(ACTIVE)
+  /// Equals participantId while this accreditation is the participant's current one.
+  /// The unique constraint guarantees one current accreditation per participant.
+  currentForParticipantId String?   @unique
+  zones         String[]
+  validFrom     DateTime?
+  validUntil    DateTime?
+  issuedAt      DateTime            @default(now())
+  issuedById    String?
+  suspendedAt   DateTime?
+  suspendReason String?
+  revokedAt     DateTime?
+  revokeReason  String?
+  replacesId    String?             @unique
+  lastGeneratedAt DateTime?
+  printCount    Int                 @default(0)
+  lastPrintedAt DateTime?
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  edition       TournamentEdition           @relation(fields: [editionId], references: [id], onDelete: Restrict)
+  participant   Participant                 @relation(fields: [participantId], references: [id], onDelete: Restrict)
+  category      AccreditationCategory       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  replaces      Accreditation?              @relation("Replacement", fields: [replacesId], references: [id], onDelete: SetNull)
+  replacedBy    Accreditation?              @relation("Replacement")
+  tokens        VerificationToken[]
+  verifications AccreditationVerification[]
+  checkIns      CheckIn[]
+  printHistory  AccreditationPrintHistory[]
+
+  @@index([editionId, status])
+  @@index([participantId])
+  @@index([categoryId])
+}
+
+model VerificationToken {
+  id              String    @id @default(cuid())
+  accreditationId String
+  /// Random, unguessable value embedded in the QR verification URL. Contains no personal data.
+  token           String    @unique
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  revokedAt       DateTime?
+
+  accreditation Accreditation @relation(fields: [accreditationId], references: [id], onDelete: Cascade)
+
+  @@index([accreditationId, isActive])
+}
+
+model AccreditationVerification {
+  id              String             @id @default(cuid())
+  accreditationId String?
+  result          VerificationResult
+  method          VerificationMethod
+  verifiedById    String?
+  checkpointId    String?
+  /// SHA-256 of the client IP — the raw address is never stored.
+  ipHash          String?
+  userAgent       String?
+  createdAt       DateTime           @default(now())
+
+  accreditation Accreditation? @relation(fields: [accreditationId], references: [id], onDelete: SetNull)
+  verifiedBy    User?          @relation(fields: [verifiedById], references: [id], onDelete: SetNull)
+  checkpoint    Checkpoint?    @relation(fields: [checkpointId], references: [id], onDelete: SetNull)
+
+  @@index([accreditationId, createdAt])
+  @@index([createdAt])
+}
+
+model Checkpoint {
+  id          String   @id @default(cuid())
+  editionId   String
+  venueId     String?
+  name        String
+  code        String
+  zone        String
+  description String?
+  /// When true, every accreditation category may enter regardless of the access list.
+  allowAll    Boolean  @default(false)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  edition       TournamentEdition           @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  venue         Venue?                      @relation(fields: [venueId], references: [id], onDelete: SetNull)
+  access        CheckpointAccess[]
+  checkIns      CheckIn[]
+  verifications AccreditationVerification[]
+
+  @@unique([editionId, code])
+}
+
+model CheckpointAccess {
+  checkpointId String
+  categoryId   String
+
+  checkpoint Checkpoint            @relation(fields: [checkpointId], references: [id], onDelete: Cascade)
+  category   AccreditationCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([checkpointId, categoryId])
+}
+
+model CheckIn {
+  id              String           @id @default(cuid())
+  accreditationId String
+  checkpointId    String
+  officerId       String?
+  direction       CheckInDirection @default(ENTRY)
+  outcome         CheckInOutcome
+  notes           String?
+  isManual        Boolean          @default(false)
+  createdAt       DateTime         @default(now())
+
+  accreditation Accreditation @relation(fields: [accreditationId], references: [id], onDelete: Cascade)
+  checkpoint    Checkpoint    @relation(fields: [checkpointId], references: [id], onDelete: Cascade)
+  officer       User?         @relation(fields: [officerId], references: [id], onDelete: SetNull)
+
+  @@index([accreditationId, checkpointId, createdAt])
+  @@index([checkpointId, createdAt])
+}
+
+model AccreditationPrintJob {
+  id                 String         @id @default(cuid())
+  editionId          String
+  requestedById      String?
+  scope              PrintScope
+  layout             PrintLayout
+  sides              PrintSides
+  filters            Json           @default("{}")
+  accreditationCount Int            @default(0)
+  pageCount          Int            @default(0)
+  status             PrintJobStatus @default(PENDING)
+  fileId             String?
+  error              String?
+  markedPrintedAt    DateTime?
+  createdAt          DateTime       @default(now())
+  completedAt        DateTime?
+
+  edition     TournamentEdition           @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  requestedBy User?                       @relation(fields: [requestedById], references: [id], onDelete: SetNull)
+  file        FileUpload?                 @relation(fields: [fileId], references: [id], onDelete: SetNull)
+  history     AccreditationPrintHistory[]
+
+  @@index([editionId, createdAt])
+}
+
+model AccreditationPrintHistory {
+  id              String      @id @default(cuid())
+  accreditationId String
+  printJobId      String?
+  action          PrintAction
+  reason          String?
+  actorId         String?
+  createdAt       DateTime    @default(now())
+
+  accreditation Accreditation          @relation(fields: [accreditationId], references: [id], onDelete: Cascade)
+  printJob      AccreditationPrintJob? @relation(fields: [printJobId], references: [id], onDelete: SetNull)
+  actor         User?                  @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([accreditationId, createdAt])
+}
+
+model LanyardTemplate {
+  id             String   @id @default(cuid())
+  editionId      String
+  name           String
+  widthMm        Float    @default(20)
+  /// Length of one printed side, end to end, before sewing.
+  lengthMm       Float    @default(900)
+  baseColor      String   @default("#174C3C")
+  accentColor    String   @default("#C69A45")
+  textColor      String   @default("#F7F3EA")
+  frontText      String
+  reverseText    String
+  repeatSpacingMm Float   @default(120)
+  pattern        String   @default("SIRIGU")
+  clipType       String   @default("Metal lobster-claw swivel hook with safety breakaway")
+  notes          String?
+  isDefault      Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  edition TournamentEdition @relation(fields: [editionId], references: [id], onDelete: Cascade)
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Competition
+// ─────────────────────────────────────────────────────────────────────────────
+
+model CompetitionStage {
+  id         String      @id @default(cuid())
+  editionId  String
+  categoryId String
+  name       String
+  type       StageType
+  order      Int         @default(0)
+  /// 1 = single round robin, 2 = home and away.
+  legs       Int         @default(1)
+  /// Number of teams per group advancing to the next stage.
+  advancing  Int?
+  status     StageStatus @default(DRAFT)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  edition   TournamentEdition   @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  category  CompetitionCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  groups    Group[]
+  fixtures  Fixture[]
+  standings Standing[]
+
+  @@unique([categoryId, name])
+}
+
+model Group {
+  id        String   @id @default(cuid())
+  stageId   String
+  name      String
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+
+  stage     CompetitionStage @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  teams     GroupTeam[]
+  fixtures  Fixture[]
+  standings Standing[]
+
+  @@unique([stageId, name])
+}
+
+model GroupTeam {
+  id      String @id @default(cuid())
+  groupId String
+  teamId  String
+  seed    Int?
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  team  Team  @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, teamId])
+  @@index([teamId])
+}
+
+model Fixture {
+  id              String         @id @default(cuid())
+  editionId       String
+  categoryId      String
+  stageId         String
+  groupId         String?
+  /// Human-friendly unique match number, e.g. "M012".
+  matchNumber     String
+  round           Int            @default(1)
+  leg             Int            @default(1)
+  knockoutRound   KnockoutRound?
+  homeTeamId      String?
+  awayTeamId      String?
+  /// Placeholder text when the team is not yet known, e.g. "Winner SF1".
+  homePlaceholder String?
+  awayPlaceholder String?
+  scheduledAt     DateTime?
+  venueId         String?
+  courtId         String?
+  isPublished     Boolean        @default(false)
+  publishedAt     DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  deletedAt       DateTime?
+
+  edition  TournamentEdition   @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  category CompetitionCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  stage    CompetitionStage    @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  group    Group?              @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  homeTeam Team?               @relation("HomeTeam", fields: [homeTeamId], references: [id], onDelete: Restrict)
+  awayTeam Team?               @relation("AwayTeam", fields: [awayTeamId], references: [id], onDelete: Restrict)
+  venue    Venue?              @relation(fields: [venueId], references: [id], onDelete: SetNull)
+  court    Court?              @relation(fields: [courtId], references: [id], onDelete: SetNull)
+  match    Match?
+
+  @@unique([editionId, matchNumber])
+  @@index([stageId, groupId])
+  @@index([scheduledAt])
+  @@index([homeTeamId])
+  @@index([awayTeamId])
+}
+
+/// Live and final state of a fixture.
+model Match {
+  id            String      @id @default(cuid())
+  fixtureId     String      @unique
+  status        MatchStatus @default(SCHEDULED)
+  homeScore     Int         @default(0)
+  awayScore     Int         @default(0)
+  homeHalfScore Int?
+  awayHalfScore Int?
+  period        Int         @default(0)
+  startedAt     DateTime?
+  endedAt       DateTime?
+  statusNote    String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  fixture   Fixture         @relation(fields: [fixtureId], references: [id], onDelete: Cascade)
+  officials MatchOfficial[]
+  events    MatchEvent[]
+  results   MatchResult[]
+  lineups   MatchLineup[]
+
+  @@index([status])
+  @@index([updatedAt])
+}
+
+model MatchOfficial {
+  id            String            @id @default(cuid())
+  matchId       String
+  role          MatchOfficialRole
+  userId        String?
+  participantId String?
+  createdAt     DateTime          @default(now())
+
+  match       Match        @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  user        User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  participant Participant? @relation(fields: [participantId], references: [id], onDelete: SetNull)
+
+  @@unique([matchId, role])
+  @@index([userId])
+  @@index([participantId])
+}
+
+model MatchLineup {
+  id            String   @id @default(cuid())
+  matchId       String
+  teamId        String
+  participantId String
+  jerseyNumber  Int
+  isStarting    Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  match       Match       @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  team        Team        @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  @@unique([matchId, participantId])
+  @@index([teamId])
+}
+
+model MatchEvent {
+  id                  String         @id @default(cuid())
+  matchId             String
+  type                MatchEventType
+  teamId              String?
+  participantId       String?
+  assistParticipantId String?
+  period              Int            @default(1)
+  minute              Int            @default(0)
+  second              Int            @default(0)
+  homeScoreAfter      Int?
+  awayScoreAfter      Int?
+  notes               String?
+  recordedById        String?
+  voidedAt            DateTime?
+  voidedById          String?
+  voidReason          String?
+  createdAt           DateTime       @default(now())
+
+  match       Match        @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  team        Team?        @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  participant Participant? @relation("EventPlayer", fields: [participantId], references: [id], onDelete: SetNull)
+  assist      Participant? @relation("EventAssist", fields: [assistParticipantId], references: [id], onDelete: SetNull)
+  recordedBy  User?        @relation("EventRecordedBy", fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@index([matchId, createdAt])
+  @@index([participantId])
+}
+
+model MatchResult {
+  id                String         @id @default(cuid())
+  matchId           String
+  version           Int            @default(1)
+  homeScore         Int
+  awayScore         Int
+  homeHalfTimeScore Int?
+  awayHalfTimeScore Int?
+  decidedBy         ResultDecision @default(REGULATION)
+  winnerTeamId      String?
+  isDraw            Boolean        @default(false)
+  status            ResultStatus   @default(SUBMITTED)
+  notes             String?
+  reviewNotes       String?
+  submittedById     String?
+  submittedAt       DateTime       @default(now())
+  approvedById      String?
+  approvedAt        DateTime?
+  createdAt         DateTime       @default(now())
+
+  match       Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  winnerTeam  Team? @relation("ResultWinner", fields: [winnerTeamId], references: [id], onDelete: SetNull)
+  submittedBy User? @relation("ResultSubmittedBy", fields: [submittedById], references: [id], onDelete: SetNull)
+  approvedBy  User? @relation("ResultApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+
+  @@unique([matchId, version])
+  @@index([status])
+}
+
+/// Cached standings, recalculated from approved results.
+model Standing {
+  id           String   @id @default(cuid())
+  stageId      String
+  groupId      String?
+  teamId       String
+  position     Int
+  played       Int      @default(0)
+  won          Int      @default(0)
+  drawn        Int      @default(0)
+  lost         Int      @default(0)
+  goalsFor     Int      @default(0)
+  goalsAgainst Int      @default(0)
+  goalDifference Int    @default(0)
+  points       Int      @default(0)
+  updatedAt    DateTime @updatedAt
+
+  stage CompetitionStage @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  group Group?           @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  team  Team             @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@unique([stageId, groupId, teamId])
+  @@index([groupId, position])
+}
+
+model PlayerStatistic {
+  id              String   @id @default(cuid())
+  editionId       String
+  categoryId      String
+  participantId   String
+  teamId          String
+  appearances     Int      @default(0)
+  goals           Int      @default(0)
+  sevenMetreGoals Int      @default(0)
+  sevenMetreMisses Int     @default(0)
+  assists         Int      @default(0)
+  saves           Int      @default(0)
+  yellowCards     Int      @default(0)
+  suspensions     Int      @default(0)
+  redCards        Int      @default(0)
+  blueCards       Int      @default(0)
+  updatedAt       DateTime @updatedAt
+
+  edition     TournamentEdition   @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  category    CompetitionCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  participant Participant         @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  team        Team                @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@unique([editionId, participantId])
+  @@index([categoryId, goals])
+}
+
+model TeamStatistic {
+  id             String   @id @default(cuid())
+  editionId      String
+  categoryId     String
+  teamId         String
+  played         Int      @default(0)
+  won            Int      @default(0)
+  drawn          Int      @default(0)
+  lost           Int      @default(0)
+  goalsFor       Int      @default(0)
+  goalsAgainst   Int      @default(0)
+  goalDifference Int      @default(0)
+  points         Int      @default(0)
+  yellowCards    Int      @default(0)
+  suspensions    Int      @default(0)
+  redCards       Int      @default(0)
+  updatedAt      DateTime @updatedAt
+
+  edition  TournamentEdition   @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  category CompetitionCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  team     Team                @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@unique([editionId, teamId])
+  @@index([categoryId])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Content
+// ─────────────────────────────────────────────────────────────────────────────
+
+model NewsArticle {
+  id          String        @id @default(cuid())
+  editionId   String?
+  title       String
+  slug        String        @unique
+  excerpt     String?
+  body        String
+  category    NewsCategory  @default(NEWS)
+  status      ContentStatus @default(DRAFT)
+  isFeatured  Boolean       @default(false)
+  coverFileId String?
+  publishedAt DateTime?
+  authorId    String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  deletedAt   DateTime?
+
+  edition TournamentEdition? @relation(fields: [editionId], references: [id], onDelete: SetNull)
+  cover   FileUpload?        @relation("NewsCover", fields: [coverFileId], references: [id], onDelete: SetNull)
+  author  User?              @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([status, publishedAt])
+}
+
+model Announcement {
+  id          String               @id @default(cuid())
+  editionId   String?
+  title       String
+  body        String
+  level       AnnouncementLevel    @default(INFO)
+  audience    AnnouncementAudience @default(PUBLIC)
+  isPublished Boolean              @default(false)
+  startsAt    DateTime?
+  endsAt      DateTime?
+  createdById String?
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  edition TournamentEdition? @relation(fields: [editionId], references: [id], onDelete: SetNull)
+
+  @@index([isPublished, audience])
+}
+
+model Gallery {
+  id          String    @id @default(cuid())
+  editionId   String?
+  title       String
+  slug        String    @unique
+  description String?
+  eventDate   DateTime?
+  coverFileId String?
+  isPublished Boolean   @default(false)
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  edition TournamentEdition? @relation(fields: [editionId], references: [id], onDelete: SetNull)
+  cover   FileUpload?        @relation("GalleryCover", fields: [coverFileId], references: [id], onDelete: SetNull)
+  images  GalleryImage[]
+
+  @@index([isPublished])
+}
+
+model GalleryImage {
+  id        String           @id @default(cuid())
+  galleryId String
+  mediaType GalleryMediaType @default(IMAGE)
+  fileId    String?
+  videoUrl  String?
+  caption   String?
+  credit    String?
+  sortOrder Int              @default(0)
+  createdAt DateTime         @default(now())
+
+  gallery Gallery     @relation(fields: [galleryId], references: [id], onDelete: Cascade)
+  file    FileUpload? @relation(fields: [fileId], references: [id], onDelete: SetNull)
+
+  @@index([galleryId, sortOrder])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// System
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Notification {
+  id          String           @id @default(cuid())
+  userId      String
+  type        NotificationType
+  title       String
+  body        String
+  link        String?
+  readAt      DateTime?
+  emailStatus DeliveryStatus   @default(NOT_REQUIRED)
+  emailError  String?
+  createdAt   DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+  @@index([userId, createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String?
+  summary    String
+  before     Json?
+  after      Json?
+  ipHash     String?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([actorId, createdAt])
+  @@index([createdAt])
+}
+
+model RateLimitBucket {
+  key         String   @id
+  windowStart DateTime
+  count       Int      @default(0)
+  updatedAt   DateTime @updatedAt
+
+  @@index([updatedAt])
+}

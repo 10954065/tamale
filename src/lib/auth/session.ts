@@ -1,0 +1,138 @@
+import "server-only";
+import { cache } from "react";
+import { redirect } from "next/navigation";
+import type { RoleKey } from "@/generated/prisma/enums";
+import { auth } from "@/lib/auth/auth";
+import { db } from "@/lib/db";
+import { AppError } from "@/lib/actions";
+import { ALL_PERMISSIONS, isPermissionKey, type PermissionKey } from "@/lib/permissions/catalog";
+
+export interface CurrentUser {
+  id: string;
+  email: string;
+  name: string;
+  phone: string | null;
+  roles: RoleKey[];
+  permissions: PermissionKey[];
+  managedTeamIds: string[];
+  isSuperAdmin: boolean;
+}
+
+/**
+ * Data Access Layer entry point. Resolves the signed-in user from the session and
+ * re-validates it against the database on every request (active flag, session
+ * version, roles), so revoked access takes effect immediately.
+ */
+export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) return null;
+
+  const user = await db.user.findUnique({
+    where: { id: userId },
+    include: {
+      roles: { include: { role: { include: { permissions: { include: { permission: true } } } } } },
+      teamManagers: { select: { teamId: true } },
+    },
+  });
+  if (!user || !user.isActive || user.deletedAt) return null;
+  if ((session.user.sessionVersion ?? 1) !== user.sessionVersion) return null;
+
+  const roles = [...new Set(user.roles.map((assignment) => assignment.role.key))];
+  const isSuperAdmin = roles.includes("SUPER_ADMIN");
+  const permissions = isSuperAdmin
+    ? [...ALL_PERMISSIONS]
+    : [
+        ...new Set(
+          user.roles
+            .flatMap((assignment) => assignment.role.permissions.map((link) => link.permission.key))
+            .filter(isPermissionKey),
+        ),
+      ];
+
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    phone: user.phone,
+    roles,
+    permissions,
+    managedTeamIds: user.teamManagers.map((manager) => manager.teamId),
+    isSuperAdmin,
+  };
+});
+
+export function hasPermission(user: CurrentUser | null, ...required: PermissionKey[]): boolean {
+  if (!user) return false;
+  if (user.isSuperAdmin) return true;
+  return required.some((permission) => user.permissions.includes(permission));
+}
+
+export function hasRole(user: CurrentUser | null, role: RoleKey): boolean {
+  return Boolean(user?.roles.includes(role));
+}
+
+/**
+ * Administration area access: any global permission, or the scoped REFEREE role
+ * (referees only see the Match centre, limited to matches they are assigned to).
+ */
+export function canAccessAdmin(user: CurrentUser | null): boolean {
+  return Boolean(user && (user.isSuperAdmin || user.permissions.length > 0 || user.roles.includes("REFEREE")));
+}
+
+/** Whether the user may manage the given team (team managers only see their own team). */
+export function canManageTeam(user: CurrentUser | null, teamId: string): boolean {
+  if (!user) return false;
+  if (hasPermission(user, "teams.edit")) return true;
+  return user.managedTeamIds.includes(teamId);
+}
+
+function loginPath(callbackPath?: string): string {
+  return callbackPath ? `/portal/login?callbackUrl=${encodeURIComponent(callbackPath)}` : "/portal/login";
+}
+
+// ── Page guards (redirect) ──────────────────────────────────────────────────
+
+export async function requireUser(callbackPath?: string): Promise<CurrentUser> {
+  const user = await getCurrentUser();
+  if (!user) redirect(loginPath(callbackPath));
+  return user;
+}
+
+export async function requirePermission(
+  permission: PermissionKey | PermissionKey[],
+  callbackPath?: string,
+): Promise<CurrentUser> {
+  const user = await requireUser(callbackPath);
+  const required = Array.isArray(permission) ? permission : [permission];
+  if (!hasPermission(user, ...required)) redirect("/forbidden");
+  return user;
+}
+
+export async function requireAdminArea(callbackPath?: string): Promise<CurrentUser> {
+  const user = await requireUser(callbackPath);
+  if (!canAccessAdmin(user)) redirect("/forbidden");
+  return user;
+}
+
+// ── Action guards (throw AppError) ──────────────────────────────────────────
+
+export async function actionUser(): Promise<CurrentUser> {
+  const user = await getCurrentUser();
+  if (!user) throw new AppError("Your session has expired. Please sign in again.", "UNAUTHENTICATED");
+  return user;
+}
+
+export async function actionPermission(...required: PermissionKey[]): Promise<CurrentUser> {
+  const user = await actionUser();
+  if (!hasPermission(user, ...required)) {
+    throw new AppError("You do not have permission to perform this action.", "FORBIDDEN");
+  }
+  return user;
+}
+
+export function assertTeamAccess(user: CurrentUser, teamId: string): void {
+  if (!canManageTeam(user, teamId)) {
+    throw new AppError("You can only manage your own team.", "FORBIDDEN");
+  }
+}
