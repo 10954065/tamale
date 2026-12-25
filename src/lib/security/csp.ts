@@ -7,6 +7,21 @@ export interface CspOptions {
   /** Per-request nonce. When set, inline scripts must carry it ('strict-dynamic'). */
   nonce?: string;
   isDev: boolean;
+  /**
+   * Ask browsers to fetch everything over HTTPS. Only for a site served over HTTPS:
+   * on plain HTTP (a local production build) it breaks redirects.
+   */
+  upgradeInsecureRequests: boolean;
+}
+
+/**
+ * Whether the site is served over HTTPS, judged from its configured address the same
+ * way as appUrl() in lib/env: APP_URL when set, otherwise the Vercel URL (always HTTPS).
+ */
+export function servedOverHttps(): boolean {
+  const explicit = process.env.APP_URL?.trim();
+  if (explicit) return explicit.toLowerCase().startsWith("https://");
+  return Boolean(process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim() || process.env.VERCEL_URL?.trim());
 }
 
 /** Origin of the file storage host (Supabase), allowed as an image source. */
@@ -23,7 +38,7 @@ function storageOrigin(): string | null {
 const VIDEO_THUMBNAIL_HOSTS = ["https://i.ytimg.com", "https://img.youtube.com", "https://i.vimeocdn.com"];
 const VIDEO_EMBED_HOSTS = ["https://www.youtube-nocookie.com", "https://www.youtube.com", "https://player.vimeo.com"];
 
-export function buildContentSecurityPolicy({ nonce, isDev }: CspOptions): string {
+export function buildContentSecurityPolicy({ nonce, isDev, upgradeInsecureRequests }: CspOptions): string {
   // Public pages are served from a prerendered static shell, which cannot carry a
   // per-request nonce, so they allow inline scripts. Authenticated pages are always
   // dynamic and use a nonce with 'strict-dynamic' instead.
@@ -44,6 +59,6 @@ export function buildContentSecurityPolicy({ nonce, isDev }: CspOptions): string
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    ...(isDev ? [] : ["upgrade-insecure-requests"]),
+    ...(upgradeInsecureRequests ? ["upgrade-insecure-requests"] : []),
   ].join("; ");
 }

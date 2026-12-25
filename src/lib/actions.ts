@@ -50,6 +50,41 @@ export async function runAction<T>(body: () => Promise<ActionResult<T>>): Promis
   }
 }
 
+/**
+ * State returned by form actions used with React's useActionState. `values` echoes
+ * non-secret fields so the form keeps what was typed (React resets uncontrolled
+ * fields after an action). Passwords are never echoed.
+ */
+export interface FormState {
+  ok: boolean;
+  message?: string;
+  fieldErrors?: Record<string, string[] | undefined>;
+  values?: Record<string, string>;
+}
+
+export function invalidForm(error: ZodError, values?: Record<string, string>): FormState {
+  return { ok: false, message: "Please correct the highlighted fields.", fieldErrors: zodFieldErrors(error), values };
+}
+
+/**
+ * Runs a form action body, re-throwing Next.js control flow (redirect) and turning
+ * expected failures into a FormState. Unexpected errors are logged server-side only.
+ */
+export async function runFormAction<S extends FormState = FormState>(
+  values: Record<string, string> | undefined,
+  body: () => Promise<NoInfer<S>>,
+): Promise<S | FormState> {
+  try {
+    return await body();
+  } catch (error) {
+    unstable_rethrow(error);
+    if (error instanceof AppError) return { ok: false, message: error.message, values };
+    if (error instanceof ZodError) return invalidForm(error, values);
+    console.error("[form] unexpected error", error);
+    return { ok: false, message: "Something went wrong. Please try again or contact the organisers.", values };
+  }
+}
+
 export function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
   return "Unexpected error";

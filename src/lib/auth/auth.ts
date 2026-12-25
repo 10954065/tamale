@@ -89,7 +89,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         await db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
         await writeAudit({ actorId: user.id, action: "auth.login", entityType: "User", entityId: user.id, summary: "Signed in", ipHash });
-        return { id: user.id, email: user.email, name: user.name, sessionVersion: user.sessionVersion };
+        return {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          sessionVersion: user.sessionVersion,
+          mustChangePassword: user.mustChangePassword,
+        };
       },
     }),
   ],
@@ -98,6 +104,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (user?.id) {
         token.uid = user.id;
         token.sv = user.sessionVersion ?? 1;
+        // Lets the proxy send users on a temporary password to change it with a real
+        // HTTP redirect. Setting a temporary password must also bump sessionVersion, so
+        // the next sign-in issues a token carrying this flag.
+        token.mcp = user.mustChangePassword === true;
       }
       return token;
     },

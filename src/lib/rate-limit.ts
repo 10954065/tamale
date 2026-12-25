@@ -42,6 +42,20 @@ export async function rateLimit(key: string, limit: number, windowSeconds: numbe
   return { allowed: count <= limit, count, limit, retryAfterSeconds };
 }
 
+/**
+ * Per-address limit. Skipped when the client address is unknown (no trusted proxy
+ * configured), so visitors are never pooled into one shared bucket.
+ */
+export async function enforceIpRateLimit(
+  scope: string,
+  ipHash: string | null,
+  limit: number,
+  windowSeconds: number,
+): Promise<void> {
+  if (!ipHash) return;
+  await enforceRateLimit(`${scope}:ip:${ipHash}`, limit, windowSeconds);
+}
+
 /** Throws a user-facing error when the limit is exceeded. */
 export async function enforceRateLimit(key: string, limit: number, windowSeconds: number): Promise<void> {
   const result = await rateLimit(key, limit, windowSeconds);

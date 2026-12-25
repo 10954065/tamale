@@ -12,7 +12,11 @@ export function safeCallbackPath(value: unknown, fallback = "/portal"): string {
   try {
     const url = new URL(value, PLACEHOLDER_ORIGIN);
     if (url.origin !== PLACEHOLDER_ORIGIN) return fallback;
-    return `${url.pathname}${url.search}${url.hash}`;
+    const path = `${url.pathname}${url.search}${url.hash}`;
+    // Parsing resolves dot segments, so "/.//evil.example" or "/a/..//evil.example"
+    // comes out as "//evil.example": check the result as well as the input.
+    if (path.startsWith("//") || path.includes("\\")) return fallback;
+    return path;
   } catch {
     return fallback;
   }

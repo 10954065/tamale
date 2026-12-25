@@ -1,7 +1,9 @@
 import type { NextConfig } from "next";
-import { buildContentSecurityPolicy } from "./src/lib/security/csp";
+import { buildContentSecurityPolicy, servedOverHttps } from "./src/lib/security/csp";
 
 const isDev = process.env.NODE_ENV !== "production";
+/** HTTPS-only headers, left out for development and for a production build run over plain HTTP. */
+const httpsOnly = !isDev && servedOverHttps();
 
 /** Headers for every response. The CSP is set separately (see below). */
 const securityHeaders = [
@@ -11,7 +13,7 @@ const securityHeaders = [
   { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=()" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
-  ...(isDev ? [] : [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }]),
+  ...(httpsOnly ? [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }] : []),
 ];
 
 const nextConfig: NextConfig = {
@@ -49,7 +51,7 @@ const nextConfig: NextConfig = {
       // Public pages: static CSP. /admin and /portal get a per-request nonce CSP from src/proxy.ts.
       {
         source: "/:path((?!admin|portal).*)",
-        headers: [{ key: "Content-Security-Policy", value: buildContentSecurityPolicy({ isDev }) }],
+        headers: [{ key: "Content-Security-Policy", value: buildContentSecurityPolicy({ isDev, upgradeInsecureRequests: httpsOnly }) }],
       },
     ];
   },

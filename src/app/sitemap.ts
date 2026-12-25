@@ -17,6 +17,7 @@ const STATIC_PATHS = [
   "/sponsors",
   "/about",
   "/register",
+  "/registration/status",
   "/contact",
   "/privacy",
 ];

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { safeCallbackPath } from "@/lib/safe-redirect";
 import { clientIpFromHeaders, isSameOrigin } from "@/lib/request";
 import { redactForAudit } from "@/lib/audit";
-import { buildContentSecurityPolicy } from "@/lib/security/csp";
+import { buildContentSecurityPolicy, servedOverHttps } from "@/lib/security/csp";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -21,8 +21,20 @@ describe("safeCallbackPath", () => {
     "javascript:alert(1)",
     "/admin\u0000",
     "",
+    // Dot segments that resolve to a protocol-relative URL.
+    "/.//evil.example",
+    "/..//evil.example",
+    "/a/..//evil.example",
+    "/%2e//evil.example",
+    "/%2E%2E//evil.example/x?y=1",
+    "/portal/../..//evil.example",
   ])("rejects %j", (value) => {
     expect(safeCallbackPath(value, "/portal")).toBe("/portal");
+  });
+
+  it("resolves harmless dot segments to a same-site path", () => {
+    expect(safeCallbackPath("/portal/./profile")).toBe("/portal/profile");
+    expect(safeCallbackPath("/portal/team/../roster?team=a")).toBe("/portal/roster?team=a");
   });
 
   it("rejects non-string input", () => {
@@ -105,14 +117,45 @@ describe("redactForAudit", () => {
 
 describe("buildContentSecurityPolicy", () => {
   it("uses a nonce and strict-dynamic for authenticated areas", () => {
-    const policy = buildContentSecurityPolicy({ nonce: "abc123", isDev: false });
+    const policy = buildContentSecurityPolicy({ nonce: "abc123", isDev: false, upgradeInsecureRequests: true });
     expect(policy).toContain("script-src 'self' 'nonce-abc123' 'strict-dynamic'");
     expect(policy).not.toContain("'unsafe-eval'");
     expect(policy).toContain("object-src 'none'");
   });
 
   it("does not allow arbitrary https image hosts", () => {
-    const policy = buildContentSecurityPolicy({ isDev: false });
+    const policy = buildContentSecurityPolicy({ isDev: false, upgradeInsecureRequests: true });
     expect(policy).not.toMatch(/img-src[^;]* https:(;|\s|$)/);
+  });
+
+  it("asks for HTTPS upgrades only when told the site is served over HTTPS", () => {
+    expect(buildContentSecurityPolicy({ isDev: false, upgradeInsecureRequests: true })).toContain("upgrade-insecure-requests");
+    expect(buildContentSecurityPolicy({ isDev: false, upgradeInsecureRequests: false })).not.toContain(
+      "upgrade-insecure-requests",
+    );
+  });
+});
+
+describe("servedOverHttps", () => {
+  it("follows the scheme of APP_URL when it is set", () => {
+    vi.stubEnv("VERCEL_URL", "example.vercel.app");
+    vi.stubEnv("APP_URL", "http://localhost:3000");
+    expect(servedOverHttps()).toBe(false);
+    vi.stubEnv("APP_URL", "HTTPS://tournament.example.org");
+    expect(servedOverHttps()).toBe(true);
+  });
+
+  it("treats a Vercel address as HTTPS when APP_URL is not set", () => {
+    vi.stubEnv("APP_URL", "");
+    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "");
+    vi.stubEnv("VERCEL_URL", "example.vercel.app");
+    expect(servedOverHttps()).toBe(true);
+  });
+
+  it("is false with no address configured", () => {
+    vi.stubEnv("APP_URL", "");
+    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "");
+    vi.stubEnv("VERCEL_URL", "");
+    expect(servedOverHttps()).toBe(false);
   });
 });

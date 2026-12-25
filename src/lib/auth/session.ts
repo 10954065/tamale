@@ -25,8 +25,12 @@ export interface CurrentUser {
  * Data Access Layer entry point. Resolves the signed-in user from the session and
  * re-validates it against the database on every request (active flag, session
  * version, roles), so revoked access takes effect immediately.
+ *
+ * Uncached: server actions use this directly. An action can change the user (password,
+ * profile, sign-out) and the page Next.js renders in the same request must see that
+ * change, so the action must not fill the per-render cache below with a stale copy.
  */
-export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+export async function readCurrentUser(): Promise<CurrentUser | null> {
   // The session is request data: opt out of prerendering before Auth.js runs
   // (it uses crypto randomness, which Cache Components forbids during prerender).
   await connection();
@@ -67,7 +71,10 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     isSuperAdmin,
     mustChangePassword: user.mustChangePassword,
   };
-});
+}
+
+/** The signed-in user, looked up once per render and shared by every page, layout and component. */
+export const getCurrentUser = cache(readCurrentUser);
 
 /**
  * Invalidates every existing session for a user (sign-out, password change, role
@@ -109,11 +116,23 @@ function loginPath(callbackPath?: string): string {
   return callbackPath ? `/portal/login?callbackUrl=${encodeURIComponent(callbackPath)}` : "/portal/login";
 }
 
+export const CHANGE_PASSWORD_PATH = "/portal/change-password";
+
+interface GuardOptions {
+  /** Only the change-password flow may be used while a temporary password is pending. */
+  allowPendingPasswordChange?: boolean;
+}
+
 // ── Page guards (redirect) ──────────────────────────────────────────────────
 
-export async function requireUser(callbackPath?: string): Promise<CurrentUser> {
+/**
+ * Signed-in page guard. Users still on a temporary (admin-issued or bootstrap)
+ * password are sent to change it before they can use any other page.
+ */
+export async function requireUser(callbackPath?: string, options: GuardOptions = {}): Promise<CurrentUser> {
   const user = await getCurrentUser();
   if (!user) redirect(loginPath(callbackPath));
+  if (user.mustChangePassword && !options.allowPendingPasswordChange) redirect(CHANGE_PASSWORD_PATH);
   return user;
 }
 
@@ -135,9 +154,12 @@ export async function requireAdminArea(callbackPath?: string): Promise<CurrentUs
 
 // ── Action guards (throw AppError) ──────────────────────────────────────────
 
-export async function actionUser(): Promise<CurrentUser> {
-  const user = await getCurrentUser();
+export async function actionUser(options: GuardOptions = {}): Promise<CurrentUser> {
+  const user = await readCurrentUser();
   if (!user) throw new AppError("Your session has expired. Please sign in again.", "UNAUTHENTICATED");
+  if (user.mustChangePassword && !options.allowPendingPasswordChange) {
+    throw new AppError("Please change your temporary password before continuing.", "FORBIDDEN");
+  }
   return user;
 }
 

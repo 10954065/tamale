@@ -3,6 +3,8 @@ import bcrypt from "bcryptjs";
 const BCRYPT_COST = 12;
 export const MIN_PASSWORD_LENGTH = 10;
 export const MAX_PASSWORD_LENGTH = 128;
+/** Shown under new-password fields; keep in step with passwordProblems. */
+export const PASSWORD_POLICY_HINT = `At least ${MIN_PASSWORD_LENGTH} characters, including a letter and a number. A short phrase is easiest to remember.`;
 
 export async function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, BCRYPT_COST);
