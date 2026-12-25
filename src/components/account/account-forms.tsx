@@ -42,13 +42,14 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
   );
 }
 
-export function SignupForm({ passwordHint }: { passwordHint: string }) {
+export function SignupForm({ passwordHint, callbackUrl }: { passwordHint: string; callbackUrl?: string }) {
   const [state, action] = useActionState(signupAction, null);
   const errors = state?.fieldErrors ?? {};
   const consentErrorId = useId();
   const consentError = errors.privacyConsent?.[0];
   return (
     <form action={action} className="space-y-5">
+      {callbackUrl ? <input type="hidden" name="callbackUrl" value={callbackUrl} /> : null}
       <FormAlert state={state} />
       <TextField
         name="name"

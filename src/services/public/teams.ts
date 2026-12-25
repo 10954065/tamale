@@ -3,7 +3,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { db } from "@/lib/db";
 import { CACHE_TAGS } from "@/lib/cache-tags";
 import { fileUrl } from "@/lib/files/urls";
-import { humanize } from "@/lib/format";
+import { participantRoleLabel } from "@/lib/registrations/choices";
 import { getPublicEdition } from "@/services/public/edition";
 import { personName, TEAM_REF_SELECT, toTeamRef } from "@/services/public/mappers";
 import type { Loaded, PublicCategory, PublicPlayer, PublicStaffMember, PublicTeamRef } from "@/services/public/types";
@@ -128,7 +128,7 @@ export async function getPublicTeam(slug: string): Promise<Loaded<PublicTeamDeta
       .map((person) => ({
         id: person.id,
         name: personName(person),
-        role: humanize(person.coach?.role ?? person.officialRole ?? person.type),
+        role: participantRoleLabel(person.coach?.role ?? person.officialRole ?? person.type),
       }));
     return {
       ok: true,

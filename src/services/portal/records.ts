@@ -11,6 +11,7 @@ import type {
 import type { CurrentUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { fullName } from "@/lib/format";
+import { canResubmit, canWithdraw } from "@/lib/registrations/workflow";
 import { getCurrentEdition } from "@/lib/tournament";
 
 /**
@@ -67,6 +68,32 @@ export interface MyRegistration {
   rejectionReason: string | null;
   documentCount: number;
   history: RegistrationStep[];
+  /** The user may correct and resubmit it (same rule as loadEditableRegistration). */
+  canEdit: boolean;
+  /** The user may withdraw it (same rule as withdrawRegistration). */
+  canWithdraw: boolean;
+}
+
+interface OwnershipRow {
+  kind: RegistrationKind;
+  status: RegistrationStatus;
+  submittedById: string | null;
+  teamId: string | null;
+  affiliatedTeamId: string | null;
+  participant: { userId: string | null } | null;
+}
+
+function registrationPermissions(user: CurrentUser, row: OwnershipRow): { canEdit: boolean; canWithdraw: boolean } {
+  const submitted = row.submittedById === user.id;
+  const ownRecord = row.participant?.userId === user.id;
+  const teamId = row.teamId ?? row.affiliatedTeamId;
+  const manages = teamId !== null && user.managedTeamIds.includes(teamId);
+  // Corrections to a participant show their ID and emergency details, so other managers cannot edit them.
+  const mayEdit = row.kind === "TEAM" ? submitted || manages : submitted || ownRecord;
+  return {
+    canEdit: mayEdit && canResubmit(row.status),
+    canWithdraw: (submitted || ownRecord || manages) && canWithdraw(row.status),
+  };
 }
 
 export async function listMyRegistrations(user: CurrentUser): Promise<MyRegistration[]> {
@@ -84,7 +111,11 @@ export async function listMyRegistrations(user: CurrentUser): Promise<MyRegistra
       updatedAt: true,
       correctionNotes: true,
       rejectionReason: true,
+      submittedById: true,
+      teamId: true,
+      affiliatedTeamId: true,
       ...SUBJECT_SELECT,
+      participant: { select: { ...SUBJECT_SELECT.participant.select, userId: true } },
       _count: { select: { documents: true } },
       // Staff notes on approval steps are internal and deliberately not selected.
       approvals: { orderBy: { createdAt: "asc" }, select: { action: true, toStatus: true, createdAt: true } },
@@ -102,6 +133,7 @@ export async function listMyRegistrations(user: CurrentUser): Promise<MyRegistra
     rejectionReason: row.status === "REJECTED" ? row.rejectionReason : null,
     documentCount: row._count.documents,
     history: row.approvals.map((step) => ({ action: step.action, toStatus: step.toStatus, at: step.createdAt })),
+    ...registrationPermissions(user, row),
   }));
 }
 

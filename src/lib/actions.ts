@@ -62,6 +62,15 @@ export interface FormState {
   values?: Record<string, string>;
 }
 
+/**
+ * A validation failure on one field found after schema parsing (an upload, a rule that
+ * depends on settings or the database). Throw it inside runFormAction to have it shown
+ * next to the field like any other validation error.
+ */
+export function fieldError(field: string, message: string): ZodError {
+  return new ZodError([{ code: "custom", path: [field], message, input: undefined }]);
+}
+
 export function invalidForm(error: ZodError, values?: Record<string, string>): FormState {
   return { ok: false, message: "Please correct the highlighted fields.", fieldErrors: zodFieldErrors(error), values };
 }

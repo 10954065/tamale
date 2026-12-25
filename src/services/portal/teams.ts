@@ -122,7 +122,7 @@ export interface RosterMember {
   position: PlayingPosition | null;
   role: OfficialRole | null;
   photoUrl: string | null;
-  registration: { reference: string; status: RegistrationStatus } | null;
+  registration: { id: string; reference: string; status: RegistrationStatus } | null;
   accreditation: { number: string; status: AccreditationStatus } | null;
 }
 
@@ -145,7 +145,7 @@ export async function getManagedRoster(user: CurrentUser, teamId: string): Promi
       photoFileId: true,
       player: { select: { jerseyNumber: true, position: true } },
       coach: { select: { role: true } },
-      registration: { select: { reference: true, status: true } },
+      registration: { select: { id: true, reference: true, status: true } },
       accreditations: {
         where: { currentForParticipantId: { not: null } },
         select: { number: true, status: true },

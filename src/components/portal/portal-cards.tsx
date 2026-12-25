@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { CalendarClock, FileText } from "lucide-react";
 import { OrganiserNote, StatusBadge } from "@/components/portal/portal-ui";
 import { formatDate, formatDateTime, pluralize } from "@/lib/format";
@@ -13,7 +14,16 @@ import { cn } from "@/lib/utils";
 import type { PortalNotification } from "@/services/portal/notifications";
 import type { MyAccreditation, MyRegistration } from "@/services/portal/records";
 
-export function RegistrationCard({ registration, showHistory = false }: { registration: MyRegistration; showHistory?: boolean }) {
+export function RegistrationCard({
+  registration,
+  showHistory = false,
+  actions,
+}: {
+  registration: MyRegistration;
+  showHistory?: boolean;
+  /** Controls for the applicant (edit, withdraw), rendered under the notes. */
+  actions?: ReactNode;
+}) {
   const meta = REGISTRATION_STATUS[registration.status];
   const context = [registration.teamName, registration.categoryName].filter(Boolean).join(" · ");
   return (
@@ -45,6 +55,7 @@ export function RegistrationCard({ registration, showHistory = false }: { regist
           </OrganiserNote>
         </div>
       ) : null}
+      {actions ? <div className="mt-4 flex flex-wrap items-center gap-2">{actions}</div> : null}
 
       <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1 border-t border-sand-200 pt-3 text-xs text-charcoal-500">
         <span>Submitted {registration.submittedAt ? formatDate(registration.submittedAt) : "— not yet"}</span>

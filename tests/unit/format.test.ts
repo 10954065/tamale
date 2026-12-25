@@ -53,6 +53,12 @@ describe("text helpers", () => {
     expect(initials("Tamale Titans Handball")).toBe("TT");
   });
 
+  it("builds initials from words that start with a letter", () => {
+    expect(initials("[DEV] Phase 4 Player")).toBe("PP");
+    expect(initials("ásàntéwàa boateng")).toBe("ÁB");
+    expect(initials("[DEV] 4")).toBe("");
+  });
+
   it("pluralizes", () => {
     expect(pluralize(1, "team")).toBe("1 team");
     expect(pluralize(3, "team")).toBe("3 teams");

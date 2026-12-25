@@ -1,11 +1,12 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Users } from "lucide-react";
+import { FileSpreadsheet, FileText, UserPlus, Users } from "lucide-react";
 import { EmptyState } from "@/components/public/states";
-import { Panel, PanelSkeleton, PortalHeader, StatusBadge } from "@/components/portal/portal-ui";
+import { LinkButton, OrganiserNote, Panel, PanelSkeleton, PortalHeader, StatusBadge } from "@/components/portal/portal-ui";
+import { TeamDecisionControls } from "@/components/portal/registration-actions";
 import { requireUser } from "@/lib/auth/session";
-import { humanize } from "@/lib/format";
+import { participantRoleLabel } from "@/lib/registrations/choices";
 import { firstParam } from "@/lib/search-params";
 import { ACCREDITATION_STATUS, REGISTRATION_STATUS, type StatusMeta } from "@/lib/status-labels";
 import { cn } from "@/lib/utils";
@@ -39,8 +40,8 @@ function TeamTabs({ teams, selectedId }: { teams: ManagedTeam[]; selectedId: str
 }
 
 function memberRole(member: RosterMember): string {
-  if (member.type === "PLAYER") return member.position ? humanize(member.position) : "Player";
-  return member.role ? humanize(member.role) : humanize(member.type);
+  if (member.type === "PLAYER") return member.position ? participantRoleLabel(member.position) : "Player";
+  return participantRoleLabel(member.role ?? member.type);
 }
 
 function StatusCell({ meta, code, fallback }: { meta: StatusMeta | null; code?: string; fallback: string }) {
@@ -109,6 +110,67 @@ function RosterTable({ caption, members }: { caption: string; members: RosterMem
   );
 }
 
+function RosterActions({ team }: { team: ManagedTeam }) {
+  if (team.registration?.status !== "APPROVED") {
+    return (
+      <OrganiserNote tone="attention" title="Players and officials can be added once the team is approved">
+        {team.name} is {team.registration ? REGISTRATION_STATUS[team.registration.status].label.toLowerCase() : "not registered yet"}. Follow the
+        team application under Registrations.
+      </OrganiserNote>
+    );
+  }
+  const exportBase = `/api/portal/teams/${team.id}/roster`;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap gap-2">
+        <LinkButton href={`/register/player?team=${team.id}`}>
+          <UserPlus className="size-4" aria-hidden /> Add player
+        </LinkButton>
+        <LinkButton href={`/register/coach?team=${team.id}`} variant="secondary">
+          Add coach
+        </LinkButton>
+        <LinkButton href={`/register/official?team=${team.id}`} variant="secondary">
+          Add team official
+        </LinkButton>
+      </div>
+      <div className="flex flex-wrap gap-3 text-sm font-semibold">
+        <a href={`${exportBase}?format=xlsx`} className="inline-flex items-center gap-1.5 text-forest-800 underline-offset-4 hover:underline">
+          <FileSpreadsheet className="size-4" aria-hidden /> Excel
+        </a>
+        <a href={`${exportBase}?format=pdf`} className="inline-flex items-center gap-1.5 text-forest-800 underline-offset-4 hover:underline">
+          <FileText className="size-4" aria-hidden /> PDF
+        </a>
+      </div>
+    </div>
+  );
+}
+
+function PendingConfirmations({ team, members }: { team: ManagedTeam; members: RosterMember[] }) {
+  return (
+    <Panel title={`Waiting for your confirmation (${members.length})`}>
+      <p className="mb-4 text-sm text-charcoal-700">
+        These people registered themselves to {team.name}. Confirm the ones who are part of your squad; the organisers review them next.
+      </p>
+      <ul className="divide-y divide-sand-200">
+        {members.map((member) => (
+          <li key={member.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+            <div className="min-w-0">
+              <p className="font-semibold text-charcoal">
+                {member.jerseyNumber ? <span className="mr-2 font-display text-forest-800 tabular-nums">#{member.jerseyNumber}</span> : null}
+                {member.name}
+              </p>
+              <p className="text-sm text-charcoal-500">
+                {memberRole(member)} · <span className="font-mono text-xs">{member.registration?.reference}</span>
+              </p>
+            </div>
+            {member.registration ? <TeamDecisionControls registrationId={member.registration.id} name={member.name} /> : null}
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
 async function Roster({ searchParams }: { searchParams: SearchParams }) {
   const user = await requireUser();
   const teams = await listManagedTeams(user);
@@ -128,11 +190,14 @@ async function Roster({ searchParams }: { searchParams: SearchParams }) {
   const roster = (await getManagedRoster(user, team.id)) ?? [];
   const players = roster.filter((member) => member.type === "PLAYER");
   const staff = roster.filter((member) => member.type !== "PLAYER");
+  const awaiting = roster.filter((member) => member.registration?.status === "PENDING_TEAM_CONFIRMATION");
 
   return (
     <>
       {teams.length > 1 ? <TeamTabs teams={teams} selectedId={team.id} /> : null}
       <div className="space-y-6">
+        <RosterActions team={team} />
+        {awaiting.length > 0 ? <PendingConfirmations team={team} members={awaiting} /> : null}
         <Panel title={`Players (${players.length})`}>
           {players.length > 0 ? (
             <RosterTable caption={`${team.name} players`} members={players} />

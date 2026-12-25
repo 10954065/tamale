@@ -20,25 +20,25 @@ const PATHWAYS = [
     href: "/register/team",
     icon: Users,
     title: "Register a team",
-    body: "For team managers. Create the team entry, choose the category and invite your players and bench officials.",
+    body: "For team managers. Enter the team and its category. Once it is approved, add players, coaches and bench officials from your roster.",
   },
   {
     href: "/register/player",
     icon: UserPlus,
     title: "Register as a player",
-    body: "Join your team with the invitation code from your team manager, then upload a passport-style photo.",
+    body: "Choose your approved team and add a passport-style photo. Your team manager confirms you, then the organisers review.",
   },
   {
     href: "/register/coach",
     icon: ClipboardList,
     title: "Register as a coach",
-    body: "Head and assistant coaches register under their team and provide any required coaching credentials.",
+    body: "Head and assistant coaches register under their approved team, with any coaching licence or certificate.",
   },
   {
     href: "/register/official",
     icon: Megaphone,
     title: "Officials, medical & media",
-    body: "Referees, table officials, medical staff, volunteers and media apply here for accreditation.",
+    body: "Referees, technical delegates, team doctors and physios, media, staff and VIP guests apply here for accreditation.",
   },
 ] as const;
 

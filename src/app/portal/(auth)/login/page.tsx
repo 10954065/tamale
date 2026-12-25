@@ -38,6 +38,23 @@ async function LoginContent({ searchParams }: { searchParams: PageProps<"/portal
   );
 }
 
+function SignupLink({ callbackUrl }: { callbackUrl: string | null }) {
+  return (
+    <Link
+      href={callbackUrl ? `/portal/signup?callbackUrl=${encodeURIComponent(callbackUrl)}` : "/portal/signup"}
+      className="font-semibold text-forest-800 underline-offset-4 hover:underline"
+    >
+      Create an account
+    </Link>
+  );
+}
+
+/** Keeps a registration form's return address when a new visitor switches to sign-up. */
+async function SignupLinkWithCallback({ searchParams }: { searchParams: PageProps<"/portal/login">["searchParams"] }) {
+  const requested = firstParam((await searchParams).callbackUrl);
+  return <SignupLink callbackUrl={requested ? safeCallbackPath(requested, "/portal") : null} />;
+}
+
 export default function LoginPage({ searchParams }: PageProps<"/portal/login">) {
   return (
     <>
@@ -49,9 +66,9 @@ export default function LoginPage({ searchParams }: PageProps<"/portal/login">) 
       </Suspense>
       <p className="mt-8 border-t border-sand-300 pt-6 text-sm text-charcoal-500">
         New to the portal?{" "}
-        <Link href="/portal/signup" className="font-semibold text-forest-800 underline-offset-4 hover:underline">
-          Create an account
-        </Link>{" "}
+        <Suspense fallback={<SignupLink callbackUrl={null} />}>
+          <SignupLinkWithCallback searchParams={searchParams} />
+        </Suspense>{" "}
         to register a team or yourself.
       </p>
     </>

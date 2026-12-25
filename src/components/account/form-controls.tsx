@@ -50,7 +50,8 @@ interface FieldShellProps {
   children: ReactNode;
 }
 
-function FieldShell({ id, label, hint, errors, children }: FieldShellProps) {
+/** Label, hint and error list around a form control; the control is passed as children. */
+export function FieldShell({ id, label, hint, errors, children }: FieldShellProps) {
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id} className="text-sm font-semibold text-charcoal">

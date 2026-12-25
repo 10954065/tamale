@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
-import { humanize, initials } from "@/lib/format";
+import { initials } from "@/lib/format";
+import { participantRoleLabel } from "@/lib/registrations/choices";
 import type { PublicPlayer } from "@/services/public/types";
 
 /** Public player tile: name, number, position and team. Photo only with media consent. */
@@ -26,7 +27,7 @@ export function PlayerCard({ player, showTeam = true }: { player: PublicPlayer; 
       </div>
       <div className="min-w-0 flex-1 p-4">
         <h3 className="truncate font-display text-lg font-bold uppercase leading-tight text-forest-950">{player.name}</h3>
-        <p className="mt-0.5 text-sm text-charcoal-500">{player.position ? humanize(player.position) : "Position not listed"}</p>
+        <p className="mt-0.5 text-sm text-charcoal-500">{player.position ? participantRoleLabel(player.position) : "Position not listed"}</p>
         {showTeam && player.team ? (
           <Link href={`/teams/${player.team.slug}`} className="mt-3 block truncate text-xs font-semibold uppercase tracking-wider text-forest-800 hover:text-gold-700">
             {player.team.name}

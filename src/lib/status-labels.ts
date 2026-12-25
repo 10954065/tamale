@@ -49,7 +49,7 @@ export const REGISTRATION_STATUS: Record<RegistrationStatus, StatusMeta> = {
   REQUIRES_CORRECTION: {
     label: "Correction needed",
     tone: "attention",
-    guidance: "The organisers asked for changes. Sign in to the portal to see what needs correcting and resubmit.",
+    guidance: "The organisers asked for changes. Your portal shows what to correct; make the changes and resubmit.",
   },
   APPROVED: {
     label: "Approved",

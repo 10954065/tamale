@@ -90,7 +90,7 @@ export function fullName(person: { firstName: string; lastName: string; otherNam
 export function initials(name: string): string {
   return name
     .split(/\s+/)
-    .filter(Boolean)
+    .filter((part) => /^\p{L}/u.test(part))
     .slice(0, 2)
     .map((part) => part[0]!.toUpperCase())
     .join("");

@@ -92,10 +92,12 @@ export async function signupAction(_previous: FormState | null, formData: FormDa
       };
     }
 
+    // A visitor sent here from a registration form goes straight back to it.
+    const destination = safeCallbackPath(values.callbackUrl, "/portal/dashboard");
     try {
-      await signIn("credentials", { email: parsed.data.email, password: parsed.data.password, redirectTo: "/portal/dashboard" });
+      await signIn("credentials", { email: parsed.data.email, password: parsed.data.password, redirectTo: destination });
     } catch (error) {
-      if (error instanceof AuthError) redirect("/portal/login?created=1");
+      if (error instanceof AuthError) redirect(`/portal/login?created=1&callbackUrl=${encodeURIComponent(destination)}`);
       throw error;
     }
     return { ok: true };
